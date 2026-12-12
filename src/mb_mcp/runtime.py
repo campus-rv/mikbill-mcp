@@ -230,6 +230,8 @@ class Runtime:
 
     def _prop(self, schema: ToolSchema, name: str) -> dict[str, Any]:
         """JSON Schema of one argument, from its field type (schemas.py)."""
+        if name in schema.text_filters:
+            return {"type": "string"}
         if name in PAYMENT_FIELDS:
             return {"type": "number", "exclusiveMinimum": 0, "maximum": self.settings.max_payment}
         if name in MONEY_FIELDS:
@@ -354,6 +356,11 @@ class Runtime:
                 out[key] = self._validate_ids(key, value)
             elif key in ("states", "user_labels") and schema.user_search:
                 out[key] = value  # checked in _validate_search
+            elif key in schema.text_filters:
+                if not isinstance(value, str):
+                    raise MikbillError("validation", f"{key} must be a string")
+                if value.strip():  # an empty filter is "not set", as in the user search
+                    out[key] = _scalar(key, value.strip())
             elif key == "detail" and schema.summary:
                 if value not in DETAIL:
                     raise MikbillError("validation", f"detail must be one of: {', '.join(DETAIL)}")
@@ -679,14 +686,20 @@ class Runtime:
         if ep.tool in CHECKS and not force:
             await self._enforce_check(ep, schema, args)
         filters = {k: args[k] for k in schema.row_filters if k in args}
+        text_filters = {k: args[k] for k in schema.text_filters if k in args}
         limit = args.get("limit", schema.row_limit)
         params = await self._params(ep, schema, {k: v for k, v in args.items()
-                                                 if k not in filters and k not in ("limit", "offset", "detail")})
+                                                 if k not in filters and k not in text_filters
+                                                 and k not in ("limit", "offset", "detail")})
         env = await self._send(ep, ep.uri, params, allow_empty=schema.allow_empty,
                                no_success_key=schema.no_success_key)
         if filters:  # Mikbill ignores filter parameters for this endpoint, so filter the rows here
             rows = [r for r in (env.get("data") or []) if isinstance(r, dict)
                     and all(str(r.get(k)) == str(v) for k, v in filters.items())]
+            env = {**env, "data": rows}
+        if text_filters:
+            rows = [r for r in (env.get("data") or []) if isinstance(r, dict)
+                    and all(_text_matches(r, *schema.text_filters[k], v) for k, v in text_filters.items())]
             env = {**env, "data": rows}
         extra: dict[str, Any] = {}
         if limit and isinstance(env.get("data"), list):
@@ -730,6 +743,12 @@ class Runtime:
 
 _INT_RE = re.compile(r"-?\d{1,15}", re.ASCII)
 _AMOUNT_RE = re.compile(r"-?\d{1,12}(\.\d{1,4})?", re.ASCII)
+
+
+def _text_matches(row: dict[str, Any], key: str, mode: str, wanted: str) -> bool:
+    """One text filter against a row: the whole field ("exact") or a part of it ("contains"), ignoring case."""
+    have = str(row.get(key) or "").strip().casefold()
+    return have == wanted.casefold() if mode == "exact" else wanted.casefold() in have
 
 
 def _minimum(schema: ToolSchema, name: str) -> int:

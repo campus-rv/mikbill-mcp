@@ -72,6 +72,8 @@ class ToolSchema:
     ticket_ids: str | None = None   # tool takes `ticket_ids`: "set_list" (set_list=1,2) or "enumerate" (ticketid0=1, ...)
     enums: dict[str, tuple[Any, ...]] = field(default_factory=dict)  # allowed values per argument
     row_filters: tuple[str, ...] = ()   # optional arguments applied to the returned rows, never sent to Mikbill
+    # Optional text arguments applied to the returned rows: argument -> (row field, "exact" or "contains").
+    text_filters: dict[str, tuple[str, str]] = field(default_factory=dict)
     no_success_key: bool = False        # the response has `data` but no `success` field
     integers: tuple[str, ...] = ()      # further arguments that must be whole numbers (a string of digits is accepted)
     help: dict[str, str] = field(default_factory=dict)   # per-tool argument descriptions; FIELD_HELP is the fallback
@@ -318,7 +320,14 @@ SCHEMAS: dict[str, ToolSchema] = {
     "mb_list_lanes": _S(row_limit=DEFAULT_LIST_ROWS),
     "mb_list_houses": _S(row_limit=DEFAULT_LIST_ROWS),
     "mb_list_sectors": _S(row_limit=DEFAULT_LIST_ROWS),
-    "mb_list_switches": _S(row_limit=DEFAULT_LIST_ROWS),
+    # switchlistflex takes no parameters, so the filters are applied to the rows. An installation has hundreds of
+    # switches, more than a client may keep of one tool result.
+    "mb_list_switches": _S(
+        (), ("ip", "name"), row_limit=DEFAULT_LIST_ROWS,
+        text_filters={"ip": ("ip", "exact"), "name": ("nameswitch", "contains")},
+        help={"ip": "Only the switch with exactly this management IP address, for example 192.0.2.10. Use it to find "
+                    "the swid of a switch whose IP you know.",
+              "name": "Only switches whose name contains this text, ignoring case."}),
     "mb_list_switch_types": _S(row_limit=DEFAULT_LIST_ROWS),
     # Mikbill ignores page, start and limit on this list (verified: always every tariff), so they are not offered;
     # `limit` and `offset` are the server's own.

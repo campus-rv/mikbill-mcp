@@ -116,7 +116,8 @@ READ: list[Endpoint] = [
     Endpoint("mb_list_sectors", "getSectorList", "/json/users/sectorlistflex", "read",
              desc="List sectors (network segments)."),
     Endpoint("mb_list_switches", "getSwitchList", "/json/users/switchlistflex", "read",
-             desc="List switches (swid, name, type, IP, MAC, address)."),
+             desc="List switches (swid, name, type, IP, MAC, address). To find one switch, pass ip (exact) or name "
+                  "(part of the name) instead of reading the whole list, which is long."),
     Endpoint("mb_list_switch_types", "getSwitchTypeList", "/json/options/switchtypelistflex", "read",
              desc="List switch types (swtypeid, name, number of ports)."),
     Endpoint("mb_list_packets", "getPacketsList", "/json/tarif/gettarifsfl", "read",

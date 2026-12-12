@@ -63,7 +63,7 @@ Total: 99 tools. Blocked and denied tools are registered (see Blocked and denied
 | `mb_list_lanes` | getLanesList | `/json/users/getlanesneighborhoods` |
 | `mb_list_houses` | getUsersHousesFullList | `/json/users/housesfulllist` |
 | `mb_list_sectors` | getSectorList | `/json/users/sectorlistflex` |
-| `mb_list_switches` | getSwitchList | `/json/users/switchlistflex` |
+| `mb_list_switches` | getSwitchList | `/json/users/switchlistflex` | Optional `ip` (exact) and `name` (part of the name, any case), applied to the rows by the MCP before `limit` and `offset` |
 | `mb_list_switch_types` | getSwitchTypeList | `/json/options/switchtypelistflex` |
 | `mb_list_packets` | getPacketsList | `/json/tarif/gettarifsfl` |
 | `mb_list_user_groups` | getUsersGroupsList | `/json/options/usersgroupslist` |
